@@ -29,8 +29,10 @@ create table if not exists public.months (
   client_id uuid not null references public.clients on delete cascade,
   starts_on date not null,                      -- first day of the month
   capacity int not null check (capacity > 0),
+  shipped boolean not null default false,       -- moved to the collapsed Shipped list
   unique (client_id, starts_on)
 );
+alter table public.months add column if not exists shipped boolean not null default false;
 
 create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),

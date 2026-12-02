@@ -567,7 +567,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* The rail sits 36px down so the band's center lines up with the month title's center. */
 
 .rail { padding-top: 36px; }
-.rail-panel { overflow: hidden; }
+.rail-panel { overflow: hidden auto; }
 .brand { height: auto; flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 20px; }
 .bh-band { display: flex; justify-content: center; margin: 0 -32px; padding: 16px 32px; background: rgba(118, 170, 255, 0.08); }
 .mark.wm { font-size: 1.45rem; line-height: 1; white-space: nowrap; }
@@ -629,3 +629,18 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .p-dialog h2 { font-size: 1.05rem; font-weight: 600; font-style: normal; letter-spacing: 0; color: rgba(255, 255, 255, 0.95); }
 .p-dialog p { margin-top: 8px; font-size: 0.875rem; line-height: 1.45; color: var(--quiet); }
 .p-dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 22px; }
+
+/* ---------- shipped months ---------- */
+
+.title-controls { display: flex; align-items: center; gap: 12px; }
+.shipped-months .chevron { align-self: center; transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.shipped-months.open .chevron { transform: rotate(180deg); }
+.shipped-list {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin: 0 -12px;
+  opacity: 0;
+  transition: grid-template-rows 380ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 260ms ease;
+}
+.shipped-months.open .shipped-list { grid-template-rows: 1fr; opacity: 1; }
+.shipped-list-inner { min-height: 0; overflow: hidden; padding: 0 12px; }

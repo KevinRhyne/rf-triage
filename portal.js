@@ -4,6 +4,7 @@ const P = Portal;
 let view = null; // a month id, 'backlog', or 'requests' (set once data loads)
 let openId = null;
 let composing = false;    // new-request card showing
+let shippedOpen = false;  // Shipped months expanded in the sidebar
 const triage = {};        // admin's type/points picks per pending request (not saved until accepted)
 const drafts = {};        // unsaved title/description edits per request
 let confirmDelete = null; // request id waiting for a second click on Delete
@@ -232,14 +233,42 @@ function setComposing(on) {
 
 // ---------- rail ----------
 
-function folder(id, name, num, pct, over) {
+function folder(id, name, num, pct, over, droppable = id !== 'requests') {
   const track = !pct ? '' : `<span class="track"><i data-bar="track-${id}" style="width:${pct}%"></i></span>`;
-  const droppable = id !== 'requests';
   return `
     <button class="folder ${view === id ? 'active' : ''} ${over ? 'over' : ''}" data-view="${id}" ${droppable ? 'data-droppable' : ''}>
       <span class="row"><span class="name">${name}</span><span class="num">${num}</span></span>
       ${track}
     </button>`;
+}
+
+function monthFolder(m) {
+  const u = P.used(m);
+  return folder(m.id, m.label, `${u}/${m.capacity}`, Math.min(100, (u / m.capacity) * 100), u > m.capacity, !m.shipped);
+}
+
+const CHEVRON_ICON = '<svg class="chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+// Shipped months, collapsed above the open ones.
+function shippedGroup() {
+  const months = P.shippedMonths();
+  if (!months.length) return '';
+  return `
+    <div class="shipped-months ${shippedOpen ? 'open' : ''}">
+      <button type="button" class="folder" data-act="toggle-shipped-list" aria-expanded="${shippedOpen}">
+        <span class="row"><span class="name">Shipped</span>${CHEVRON_ICON}</span>
+      </button>
+      <div class="shipped-list" ${shippedOpen ? '' : 'inert'}><div class="shipped-list-inner">${months.map(monthFolder).join('')}</div></div>
+    </div>`;
+}
+
+// Expand/collapse on the live DOM so the animation plays.
+function toggleShippedList() {
+  shippedOpen = !shippedOpen;
+  const el = app.querySelector('.shipped-months');
+  el.classList.toggle('open', shippedOpen);
+  el.querySelector('[data-act]').setAttribute('aria-expanded', shippedOpen);
+  el.querySelector('.shipped-list').inert = !shippedOpen;
 }
 
 // ---------- sidebar header ----------
@@ -267,10 +296,8 @@ function rail() {
         <div class="bh-client">${clientBadge()}<div class="bh-text"><span class="client">${clientHtml}</span><span class="product">${P.esc(P.state.client.plan)}</span></div></div>
       </div>
       <div class="group first">
-        ${months.map((m) => {
-          const u = P.used(m);
-          return folder(m.id, m.label, `${u}/${m.capacity}`, Math.min(100, (u / m.capacity) * 100), u > m.capacity);
-        }).join('')}
+        ${shippedGroup()}
+        ${months.map(monthFolder).join('')}
       </div>
       <div class="group">
         ${folder('backlog', 'Backlog', backlogPoints())}
@@ -316,7 +343,7 @@ function list() {
   const head = isBacklog
     ? `<div class="list-head"><h1>Backlog</h1><span class="head-total">${backlogPoints()} points</span></div>`
     : `<div class="list-head month">
-        <div class="title-row"><h1>${m.label}</h1>${admin() ? `<label class="pts-input cap-input" title="Point limit for ${m.label}"><input type="number" min="1" step="1" inputmode="numeric" value="${m.capacity}" data-input="capacity" data-id="${m.id}"><span>pt limit</span></label>` : ''}</div>
+        <div class="title-row"><h1>${m.label}</h1>${admin() ? `<div class="title-controls"><label class="pts-input cap-input" title="Point limit for ${m.label}"><input type="number" min="1" step="1" inputmode="numeric" value="${m.capacity}" data-input="capacity" data-id="${m.id}"><span>pt limit</span></label><button type="button" class="chip-btn ${m.shipped ? 'on' : ''}" data-act="ship-month" data-id="${m.id}">&#10003; Shipped</button></div>` : ''}</div>
         ${capacityBar(m)}
       </div>`;
   return `
@@ -438,11 +465,13 @@ function draw() {
   app.classList.remove('signed-out');
   if (!view || (view !== 'backlog' && view !== 'requests' && !P.month(view))) view = P.openMonths()[0]?.id || 'backlog';
   const scroll = app.querySelector('.list-pane')?.scrollTop || 0;
+  const railScroll = app.querySelector('.rail-panel')?.scrollTop || 0;
   const prevBars = barWidths();
   app.innerHTML = rail() + list();
   animateBars(prevBars);
   const pane = app.querySelector('.list-pane');
   if (pane) pane.scrollTop = scroll;
+  app.querySelector('.rail-panel').scrollTop = railScroll;
 }
 
 // ---------- open / close ----------
@@ -489,6 +518,8 @@ function act(el) {
     case 'cancel-compose': return setComposing(false);
     case 'type': return P.updateItem(id, { type: val });
     case 'ship': return P.toggleShipped(id);
+    case 'ship-month': return P.toggleMonthShipped(id);
+    case 'toggle-shipped-list': return toggleShippedList();
     case 'delete-item': {
       const it = P.item(id);
       return confirmDialog({ title: 'Delete this ticket?', body: it.title, confirm: 'Delete' })
