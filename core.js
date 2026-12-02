@@ -59,11 +59,9 @@
     try { localStorage.setItem(CLIENT_KEY, client.id); } catch (e) {}
 
     await sb.rpc('ensure_months', { target_client: client.id });
-    const thisMonth = new Date();
-    const firstOfMonth = `${thisMonth.getFullYear()}-${String(thisMonth.getMonth() + 1).padStart(2, '0')}-01`;
 
     const [months, items, requests, comments] = await Promise.all([
-      sb.from('months').select('*').eq('client_id', client.id).gte('starts_on', firstOfMonth).order('starts_on'),
+      sb.from('months').select('*').eq('client_id', client.id).order('starts_on'),
       sb.from('items').select('*').eq('client_id', client.id).order('position'),
       sb.from('requests').select('*').eq('client_id', client.id).order('created_at', { ascending: false }),
       sb.from('comments').select('*').eq('client_id', client.id).order('created_at'),
@@ -80,8 +78,7 @@
         label: monthLabel(m.starts_on, { month: 'long' }),
         short: monthLabel(m.starts_on, { month: 'short' }),
         capacity: m.capacity,
-        closed: false,
-        locked: false,
+        shipped: !!m.shipped,
         order: [],
       })),
       backlog: [],
@@ -97,20 +94,14 @@
       })),
     };
 
-    // Place items. Unshipped items left in a past month roll to the top of this month.
-    const current = s.months[0];
-    const rolled = [];
+    // Place items in their month, or the backlog.
     for (const it of s.items) {
       const m = s.months.find((x) => x.id === it.monthId);
       if (m) m.order.push(it.id);
       else if (!it.monthId) s.backlog.push(it.id);
-      else if (it.status !== 'Shipped' && current) rolled.push(it.id);
-      // shipped items from past months aren't shown
     }
-    if (current && rolled.length) current.order.unshift(...rolled);
 
     state = s;
-    if (rolled.length) savePositions([current.id]);
     changed();
   }
 
@@ -158,7 +149,8 @@
   const item = (id) => state.items.find((i) => i.id === id);
   const pts = (it) => (it && it.points) || 0;
   const month = (id) => state.months.find((m) => m.id === id);
-  const openMonths = () => state.months;
+  const openMonths = () => state.months.filter((m) => !m.shipped);
+  const shippedMonths = () => state.months.filter((m) => m.shipped);
   const monthItems = (id) => month(id).order.map(item);
   const backlog = () => state.backlog.map(item);
   const used = (m) => m.order.reduce((s, id) => s + pts(item(id)), 0);
@@ -310,6 +302,15 @@
     log(`set ${m.label} to ${capacity} points`);
   }
 
+  // Kevin marking a whole month shipped (or not). Its items stay as they are.
+  function toggleMonthShipped(id) {
+    const m = month(id);
+    m.shipped = !m.shipped;
+    changed();
+    write(sb.from('months').update({ shipped: m.shipped }).eq('id', id));
+    log(`marked ${m.label} ${m.shipped ? 'shipped' : 'not shipped'}`);
+  }
+
   // Kevin deleting a ticket. Its comments go with it (cascade).
   function deleteItem(id) {
     const it = item(id);
@@ -356,10 +357,10 @@
     get ready() { return !!state; },
     savedName,
     init, signIn, signOut, switchClient,
-    item, pts, month, openMonths, monthItems, backlog, used, left, monthOf, where,
+    item, pts, month, openMonths, shippedMonths, monthItems, backlog, used, left, monthOf, where,
     canMove, move, comment,
     request, addRequest, updateRequest, acceptRequest, declineRequest, deleteRequest, commentRequest,
-    addItem, updateItem, setCapacity, deleteItem, toggleShipped, isAdmin,
+    addItem, updateItem, setCapacity, toggleMonthShipped, deleteItem, toggleShipped, isAdmin,
     esc, fmtDate, toast,
     onChange: (fn) => listeners.push(fn),
   };

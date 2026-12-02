@@ -37,7 +37,7 @@ Schema changes go in `supabase/schema.sql` (safe to re-run in the SQL editor).
 - Two columns, centered, max width 1180px: a rounded sidebar panel and the item list.
 - No separate detail pane. Cards expand in place (animated) to show the full description and comments.
 - Sidebar header: large "R&F" mark, client name, plan name ("Medium Retainer").
-- Sidebar: open months with a points count and thin meter, then Backlog and Requests. (Shipped months list and month locking were removed.)
+- Sidebar: open months with a points count and thin meter, then Backlog and Requests. A month stays in the list until Kevin clicks Shipped on its page, which moves it to a collapsible Shipped list above the open months. Unshipped items stay in their month; nothing rolls over on its own.
 - Month page header: upright month title, then a 26px capacity bar with "X of Y points" inside the fill (no edge accent), then a divider. Backlog and Requests headers are just the title and divider, with the title at the same height as on month pages.
 
 **Cards**
